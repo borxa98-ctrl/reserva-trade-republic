@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reserva · Autopréstamos</title>
+<meta name="description" content="Gestor personal de una reserva y de los autopréstamos que se devuelven en cuotas. Sin conexión bancaria; los datos se quedan en tu dispositivo.">
+<meta name="theme-color" content="#f3f4f7">
+<meta name="referrer" content="no-referrer">
+<!-- Privacidad: la app no puede enviar datos a ningún servidor (connect-src 'none'). Solo se cargan 2 librerías desde jsDelivr, con hash SRI. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2312a15c'/%3E%3Cpath d='M18 40a14 14 0 1 1 28 0' fill='none' stroke='white' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='40' r='4' fill='white'/%3E%3C/svg%3E">
+<script>
+  // Aplica el tema antes de pintar para evitar parpadeos.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('rtr:theme'); } catch (e) {}
+    if (t !== 'light' && t !== 'dark') {
+      t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', t === 'dark' ? '#0a0b0e' : '#f3f4f7');
+  })();
+</script>
+<style>
+  :root {
+    --bg: #f3f4f7; --surface: #ffffff; --surface-2: #f4f5f8; --border: #e3e6ec;
+    --text: #0f1115; --muted: #667085; --overlay: rgba(15, 17, 21, .45);
+    --green: #0f8f52; --green-soft: rgba(15, 143, 82, .12); --on-green: #ffffff;
+    --amber: #c46f00; --amber-soft: rgba(217, 130, 0, .15);
+    --red: #d42a37; --red-soft: rgba(212, 42, 55, .1);
+    --ring-empty: #e3e6ec;
+    --shadow: 0 1px 2px rgba(15, 17, 21, .04), 0 10px 30px rgba(15, 17, 21, .06);
+    --radius: 22px;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --bg: #0a0b0e; --surface: #14161b; --surface-2: #1c1f26; --border: #262a33;
+    --text: #f2f4f8; --muted: #959cac; --overlay: rgba(0, 0, 0, .65);
+    --green: #36d38b; --green-soft: rgba(54, 211, 139, .13); --on-green: #04170d;
+    --amber: #ffb23e; --amber-soft: rgba(255, 178, 62, .14);
+    --red: #ff6b76; --red-soft: rgba(255, 107, 118, .13);
+    --ring-empty: #262a33;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35);
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+    transition: background-color .25s ease, color .25s ease;
+  }
+  h1, h2, h3, p { margin: 0; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  .muted { color: var(--muted); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  svg.lucide { width: 1.15em; height: 1.15em; flex: none; }
+
+  .wrap { width: 100%; max-width: 940px; margin: 0 auto; padding: 0 16px calc(48px + env(safe-area-inset-bottom)); }
+
+  /* ---------- Cabecera ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: var(--bg);
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+    padding-top: env(safe-area-inset-top);
+  }
+  .topbar-in { max-width: 940px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark { width: 40px; height: 40px; border-radius: 13px; background: var(--green); color: var(--on-green); display: grid; place-items: center; flex: none; }
+  .brand-mark svg { width: 22px; height: 22px; }
+  .brand h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.15; }
+  .brand p { font-size: .8rem; color: var(--muted); }
+  .top-actions { display: flex; gap: 8px; }
+  .icon-btn {
+    position: relative; width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--border);
+    background: var(--surface); display: grid; place-items: center; transition: transform .12s ease, background-color .2s ease;
+  }
+  .icon-btn:hover { background: var(--surface-2); }
+  .icon-btn:active { transform: scale(.94); }
+  .icon-btn.danger { color: var(--red); }
+  .icon-btn .dot-alert { position: absolute; top: 9px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--amber); border: 2px solid var(--surface); }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--green) 70%, transparent); outline-offset: 2px; }
+
+  /* ---------- Botones ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 20px;
+    border-radius: 16px; border: 1px solid transparent; font-weight: 650; letter-spacing: -.005em; text-align: center;
+    transition: transform .12s ease, filter .2s ease, background-color .2s ease;
+  }
+  .btn:active { transform: scale(.975); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+  .btn-primary { background: var(--text); color: var(--bg); }
+  .btn-green { background: var(--green); color: var(--on-green); }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-ghost { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+  .btn-sm { min-height: 40px; padding: 0 14px; border-radius: 12px; font-size: .9rem; }
+  .btn-block { width: 100%; }
+  .btn:hover:not(:disabled) { filter: brightness(1.06); }
+
+  /* ---------- Tarjetas ---------- */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; min-width: 0; }
+  .label { font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .money { font-weight: 700; letter-spacing: -.03em; }
+  .bump { animation: bump .5s ease; }
+  @keyframes bump { 40% { transform: scale(1.04); } }
+
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .hero-top > div:first-child { min-width: 0; }
+  .hero .big { font-size: clamp(2.4rem, 11vw, 3.3rem); line-height: 1.05; margin-top: 4px; overflow-wrap: anywhere; }
+  .hero .big.long { font-size: clamp(1.55rem, 7vw, 2.7rem); }
+  @media (max-width: 420px) {
+    #btnReserve { padding: 0; width: 44px; min-height: 44px; flex: none; }
+    #btnReserve span { display: none; }
+  }
+  .hero-body { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; margin-top: 18px; }
+  .donut-wrap { position: relative; width: 140px; height: 140px; }
+  .hero-body { gap: 16px; }
+  .donut-wrap canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+  .donut-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+  .donut-center b { font-size: 1.9rem; letter-spacing: -.03em; line-height: 1; }
+  .donut-center span { font-size: .75rem; color: var(--muted); margin-top: 4px; }
+  .ring-fallback { position: absolute; inset: 0; border-radius: 50%; }
+  .ring-fallback::after { content: ""; position: absolute; inset: 14%; border-radius: 50%; background: var(--surface); }
+  .legend { display: grid; gap: 16px; min-width: 0; }
+  .legend-row { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 7px; flex: none; }
+  .dot.green { background: var(--green); } .dot.amber { background: var(--amber); }
+  .legend .val { font-size: clamp(1.15rem, 5vw, 1.55rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; overflow-wrap: anywhere; }
+  .legend-row > div { min-width: 0; }
+  .top-grid { display: grid; gap: 12px; margin-top: 8px; }
+  .val.green { color: var(--green); } .val.amber { color: var(--amber); }
+  .eq { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border); font-size: .85rem; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
+
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .kpi { padding: 16px; }
+  .kpi .v { font-size: clamp(1.1rem, 5.2vw, 1.45rem); margin-top: 6px; line-height: 1.2; overflow-wrap: anywhere; }
+  .kpi .s { font-size: .82rem; color: var(--muted); margin-top: 2px; }
+
+  .cta { margin-top: 16px; }
+
+  .section-head { display: flex; align-items: center; gap: 10px; margin: 30px 2px 12px; }
+  .section-head h2 { font-size: 1.15rem; letter-spacing: -.01em; }
+  .count { background: var(--surface-2); border: 1px solid var(--border); border-radius: 99px; padding: 1px 10px; font-size: .8rem; font-weight: 650; color: var(--muted); }
+
+  .loans { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  .loan { display: flex; flex-direction: column; gap: 16px; }
+  .loan-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .loan-title { min-width: 0; }
+  .loan-title h3 { font-size: 1.12rem; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .loan-title p { font-size: .9rem; margin-top: 2px; }
+  .icon-row { display: flex; gap: 6px; flex: none; }
+  .icon-row .icon-btn { width: 40px; height: 40px; border-radius: 12px; }
+  .progress-meta { display: flex; justify-content: space-between; font-size: .92rem; margin-bottom: 8px; }
+  .bar { height: 10px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .8s cubic-bezier(.2, .8, .2, 1); }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+  .stat .k { font-size: .76rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .stat .v { font-size: 1.12rem; font-weight: 700; letter-spacing: -.01em; margin-top: 1px; overflow-wrap: anywhere; }
+  .stat .v.amber { color: var(--amber); }
+  .dates { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .84rem; color: var(--muted); }
+  .dates span { display: inline-flex; align-items: center; gap: 6px; }
+  .dates .late { color: var(--amber); font-weight: 600; }
+  .loan-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: -8px; }
+  .link-btn { background: none; border: 0; padding: 0 4px 0 0; min-height: 44px; color: var(--muted); font-size: .88rem; display: inline-flex; gap: 6px; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
+  .link-btn:hover { color: var(--text); }
+
+  .enter { animation: rise .4s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  .empty { text-align: center; padding: 34px 20px; display: grid; justify-items: center; gap: 6px; }
+  .empty .ico { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--green-soft); color: var(--green); margin-bottom: 8px; }
+  .empty .ico svg { width: 28px; height: 28px; }
+  .empty h3 { font-size: 1.1rem; }
+  .empty p { color: var(--muted); max-width: 34ch; }
+  .empty .btn { margin-top: 14px; }
+
+  /* Historial */
+  details.history { margin-top: 30px; }
+  details.history > summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 6px 2px; min-height: 44px; border-radius: 10px; }
+  details.history > summary::-webkit-details-marker { display: none; }
+  details.history > summary h2 { font-size: 1.15rem; }
+  details.history > summary .chev { margin-left: auto; transition: transform .2s ease; color: var(--muted); }
+  details.history[open] > summary .chev { transform: rotate(180deg); }
+  .hist-list { display: grid; gap: 10px; margin-top: 10px; }
+  .hist { padding: 16px; display: grid; gap: 10px; }
+  .hist-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .hist h3 { font-size: 1.02rem; overflow-wrap: anywhere; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 3px 10px; font-size: .78rem; font-weight: 650; background: var(--green-soft); color: var(--green); white-space: nowrap; }
+  .hist-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .86rem; color: var(--muted); }
+  .hist-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+  .footnote { margin-top: 34px; text-align: center; font-size: .82rem; color: var(--muted); display: grid; gap: 4px; justify-items: center; }
+  .footnote span { display: inline-flex; gap: 6px; align-items: center; }
+
+  .banner { margin-top: 12px; border-radius: 16px; padding: 12px 14px; font-size: .9rem; display: flex; gap: 10px; align-items: flex-start; background: var(--amber-soft); color: var(--text); border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent); }
+  .banner svg { color: var(--amber); margin-top: 2px; }
+
+  /* ---------- Diálogos ---------- */
+  dialog { border: 0; padding: 0; background: transparent; color: var(--text); width: 100%; max-width: 100%; max-height: 100%; margin: auto 0 0; overflow: visible; }
+  dialog::backdrop { background: var(--overlay); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fade .2s ease; }
+  .sheet {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 26px 26px 0 0; box-shadow: var(--shadow);
+    padding: 22px 20px calc(22px + env(safe-area-inset-bottom)); max-height: 92vh; max-height: 92dvh; overflow-y: auto;
+    animation: sheet .28s cubic-bezier(.2, .8, .2, 1);
+  }
+  @keyframes sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes fade { from { opacity: 0; } }
+  @media (min-width: 600px) {
+    dialog { margin: auto; max-width: 480px; }
+    .sheet { border-radius: 26px; padding-bottom: 22px; }
+  }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+  .sheet h2 { font-size: 1.25rem; letter-spacing: -.01em; }
+  .sheet .msg { font-size: 1.05rem; font-weight: 600; margin-top: 4px; }
+  .sheet .detail { color: var(--muted); margin-top: 8px; font-size: .95rem; }
+  .sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
+  .confirm-ico { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 12px; background: var(--green-soft); color: var(--green); }
+  .confirm-ico.danger { background: var(--red-soft); color: var(--red); }
+  .confirm-ico svg { width: 24px; height: 24px; }
+
+  .field { display: grid; gap: 6px; margin-top: 14px; }
+  .field > span { font-size: .85rem; font-weight: 600; color: var(--muted); }
+  .input {
+    width: 100%; min-height: 52px; padding: 0 14px; border-radius: 14px; border: 1.5px solid var(--border);
+    background: var(--surface-2); font-size: 1rem; /* 16px evita el zoom de iOS */ transition: border-color .15s ease, background-color .15s ease;
+  }
+  .input:focus { outline: none; border-color: var(--green); background: var(--surface); }
+  .input:disabled { opacity: .55; }
+  .input-money { position: relative; }
+  .input-money .input { padding-right: 40px; font-weight: 600; }
+  .input-money::after { content: "€"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); font-weight: 600; pointer-events: none; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .hint { font-size: .82rem; color: var(--muted); }
+  .preview { margin-top: 16px; padding: 14px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--border); display: grid; gap: 6px; font-size: .92rem; }
+  .preview div { display: flex; justify-content: space-between; gap: 12px; }
+  .preview b { text-align: right; }
+  .preview .big-line { font-size: 1.05rem; }
+  .form-error { margin-top: 12px; padding: 11px 13px; border-radius: 14px; background: var(--red-soft); color: var(--red); font-size: .9rem; font-weight: 600; }
+  .form-ok { margin-top: 12px; padding: 11px 13px; border-radius: 14px; background: var(--green-soft); color: var(--green); font-size: .9rem; font-weight: 600; }
+  .data-actions { display: grid; gap: 10px; margin-top: 14px; }
+  .file-label { position: relative; }
+  .file-label input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .data-note { margin-top: 16px; font-size: .86rem; color: var(--muted); display: grid; gap: 6px; }
+
+  /* ---------- Avisos ---------- */
+  .toasts { position: fixed; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 100; display: grid; justify-items: center; gap: 8px; pointer-events: none; padding: 0 16px; }
+  .toast { background: var(--text); color: var(--bg); padding: 12px 16px; border-radius: 16px; font-weight: 600; font-size: .95rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); display: flex; gap: 10px; align-items: center; max-width: 440px; animation: toast-in .3s cubic-bezier(.2, .8, .2, 1) both; }
+  .toast.error { background: var(--red); color: #fff; }
+  .toast.out { animation: toast-out .25s ease both; }
+  @keyframes toast-in { from { transform: translateY(16px) scale(.97); opacity: 0; } }
+  @keyframes toast-out { to { transform: translateY(8px); opacity: 0; } }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 380px) {
+    .hero-body { grid-template-columns: 1fr; justify-items: center; }
+    .legend { width: 100%; }
+    .row2 { grid-template-columns: 1fr; }
+  }
+  @media (min-width: 720px) {
+    .wrap { padding-left: 24px; padding-right: 24px; }
+    .loans { grid-template-columns: 1fr 1fr; }
+    .hist-list { grid-template-columns: 1fr 1fr; }
+    .top-grid { grid-template-columns: 1.7fr 1fr; align-items: stretch; }
+    .hero { padding: 28px; }
+    .donut-wrap { width: 190px; height: 190px; }
+    .hero-body { gap: 32px; justify-content: start; }
+    .kpis { grid-template-columns: 1fr; grid-auto-rows: 1fr; }
+    .kpi { padding: 20px; display: flex; flex-direction: column; justify-content: center; }
+    .cta { max-width: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <div class="brand-mark"><i data-lucide="wallet"></i></div>
+      <div><h1>Mi reserva</h1><p>Autopréstamos · Trade Republic</p></div>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="btnData" aria-label="Copia de seguridad" title="Copia de seguridad"><i data-lucide="database"></i><span class="dot-alert" id="backupDot" hidden></span></button>
+      <button class="icon-btn" id="btnTheme" aria-label="Cambiar tema" title="Cambiar tema"><i data-lucide="moon"></i></button>
+    </div>
+  </div>
+</header>
+
+<noscript><div class="wrap"><div class="banner">Esta aplicación necesita JavaScript activado para funcionar.</div></div></noscript>
+
+<main class="wrap" id="app">
+  <div class="banner" id="storageBanner" hidden role="alert"><i data-lucide="triangle-alert"></i><span>Este navegador no permite guardar datos. Los cambios se perderán al cerrar la página: exporta una copia de seguridad.</span></div>
+
+  <div class="top-grid">
+  <section class="card hero" aria-labelledby="lblReserve">
+    <div class="hero-top">
+      <div>
+        <div class="label" id="lblReserve">Reserva total</div>
+        <div class="money big" id="kpiReserve">0 €</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" id="btnReserve" aria-label="Editar reserva" title="Editar reserva"><i data-lucide="pencil"></i><span>Editar</span></button>
+    </div>
+    <div class="hero-body">
+      <div class="donut-wrap">
+        <canvas id="donut" role="img" aria-label="Gráfico de la reserva"></canvas>
+        <div class="ring-fallback" id="ringFallback" hidden></div>
+        <div class="donut-center"><b id="donutPct">—</b><span>disponible</span></div>
+      </div>
+      <div class="legend">
+        <div class="legend-row"><span class="dot green"></span><div><div class="label">Disponible</div><div class="val green" id="kpiAvail">0 €</div></div></div>
+        <div class="legend-row"><span class="dot amber"></span><div><div class="label">Autoprestado</div><div class="val amber" id="kpiLent">0 €</div></div></div>
+      </div>
+    </div>
+    <p class="eq" id="eq"></p>
+  </section>
+
+  <section class="kpis" aria-label="Resumen de cuotas">
+    <div class="card kpi">
+      <div class="label">Cuota mensual</div>
+      <div class="money v" id="kpiMonthly">0 €</div>
+      <div class="s" id="kpiMonthlySub">Sin cuotas pendientes</div>
+    </div>
+    <div class="card kpi">
+      <div class="label">Sin deuda en</div>
+      <div class="money v" id="kpiEnd">—</div>
+      <div class="s" id="kpiEndSub">No hay autopréstamos activos</div>
+    </div>
+  </section>
+  </div>
+
+  <div class="cta"><button class="btn btn-primary btn-block" id="btnNew"><i data-lucide="plus"></i><span>Nuevo autopréstamo</span></button></div>
+
+  <div class="section-head"><h2>Autopréstamos activos</h2><span class="count" id="activeCount">0</span></div>
+  <div id="activeList" class="loans"></div>
+  <div id="emptyState"></div>
+
+  <details class="history" id="history" hidden>
+    <summary><h2>Historial</h2><span class="count" id="histCount">0</span><i data-lucide="chevron-down" class="chev"></i></summary>
+    <div class="hist-list" id="histList"></div>
+  </details>
+
+  <div class="footnote">
+    <span><i data-lucide="shield-check"></i>Los datos se guardan solo en este dispositivo.</span>
+    <span>Esta app solo lleva la cuenta: no se conecta a ningún banco ni mueve dinero.</span>
+  </div>
+</main>
+
+<!-- Confirmación genérica -->
+<dialog id="dlgConfirm" aria-labelledby="cfTitle">
+  <div class="sheet">
+    <div class="confirm-ico" id="cfIcon"><i data-lucide="check"></i></div>
+    <h2 id="cfTitle">Confirmar</h2>
+    <p class="msg" id="cfMsg"></p>
+    <p class="detail" id="cfDetail"></p>
+    <div class="sheet-actions">
+      <button class="btn btn-ghost" id="cfCancel" type="button">Cancelar</button>
+      <button class="btn btn-green" id="cfOk" type="button">Confirmar</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Formulario de autopréstamo -->
+<dialog id="dlgLoan" aria-labelledby="lnTitle">
+  <form class="sheet" id="loanForm" novalidate>
+    <div class="sheet-head"><h2 id="lnTitle">Nuevo autopréstamo</h2><button class="icon-btn" type="button" id="lnClose" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+    <label class="field"><span>Concepto</span><input class="input" id="fConcept" maxlength="60" autocomplete="off" placeholder="Reparación coche" required></label>
+    <label class="field"><span>Importe</span><div class="input-money"><input class="input" id="fAmount" inputmode="decimal" autocomplete="off" placeholder="1.200,00"></div></label>
+    <div class="row2">
+      <label class="field"><span>Número de cuotas</span><input class="input" id="fN" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="6"></label>
+      <label class="field"><span>Primera cuota</span><input class="input" id="fDate" type="date" min="2000-01-01" max="2100-12-31" required></label>
+    </div>
+    <p class="hint" id="lnLockHint" hidden style="margin-top:10px">Ya hay cuotas registradas: el importe y el número de cuotas no se pueden cambiar. Si te has equivocado, usa «Deshacer última cuota».</p>
+    <div class="preview" id="lnPreview" hidden></div>
+    <div class="form-error" id="lnError" role="alert" hidden></div>
+    <div class="sheet-actions">
+      <button class="btn btn-ghost" type="button" id="lnCancel">Cancelar</button>
+      <button class="btn btn-primary" type="submit" id="lnSubmit">Crear</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Reserva -->
+<dialog id="dlgReserve" aria-labelledby="rsTitle">
+  <form class="sheet" id="reserveForm" novalidate>
+    <div class="sheet-head"><h2 id="rsTitle">Reserva total</h2><button class="icon-btn" type="button" id="rsClose" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+    <p class="hint">Indica cuánto dinero tienes en total en tu reserva, contando lo que te has autoprestado.</p>
+    <label class="field"><span>Importe de la reserva</span><div class="input-money"><input class="input" id="rsAmount" inputmode="decimal" autocomplete="off" placeholder="5.000,00"></div></label>
+    <div class="preview" id="rsPreview"></div>
+    <div class="form-error" id="rsError" role="alert" hidden></div>
+    <div class="sheet-actions">
+      <button class="btn btn-ghost" type="button" id="rsCancel">Cancelar</button>
+      <button class="btn btn-primary" type="submit">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Copia de seguridad -->
+<dialog id="dlgData" aria-labelledby="dtTitle">
+  <div class="sheet">
+    <div class="sheet-head"><h2 id="dtTitle">Copia de seguridad</h2><button class="icon-btn" type="button" id="dtClose" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+    <p class="hint">Tus datos viven solo en este navegador. Descarga una copia de vez en cuando por si borras los datos del navegador o cambias de móvil.</p>
+    <div class="data-actions">
+      <button class="btn btn-primary btn-block" id="btnExport" type="button"><i data-lucide="download"></i><span>Exportar datos</span></button>
+      <label class="btn btn-ghost btn-block file-label"><i data-lucide="upload"></i><span>Importar datos</span><input type="file" id="fileImport" accept=".json,application/json" aria-label="Importar datos desde un archivo JSON"></label>
+    </div>
+    <div class="form-error" id="dtError" role="alert" hidden></div>
+    <div class="form-ok" id="dtOk" role="status" hidden></div>
+    <div class="data-note">
+      <span id="lastBackup">Aún no has exportado ninguna copia.</span>
+      <span>Al importar se reemplazan los datos actuales, pero solo si el archivo es válido.</span>
+    </div>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js" integrity="sha384-zYPBGXwO4633CABX/5Spf6emCKUJCfoOkhOMYyxMsatqQZPnDblmmOewfjsIVWCM" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js" integrity="sha384-hJnF5AwidE18GSWTAGHv3ByzzvfNZ1Tcx5y1UUV3WkauuMCEzBJBMSwSt/PUPXnM" crossorigin="anonymous"></script>
+<script>
+'use strict';
+
+/* =====================================================================
+   NÚCLEO: lógica pura (sin DOM). Todo el dinero se maneja en CÉNTIMOS
+   enteros para evitar errores de coma flotante.
+   ===================================================================== */
+// ==== CORE START ====
+var MAX_CENTS = 1000000000;      // 10.000.000,00 €
+var MAX_INSTALLMENTS = 120;
+var MAX_LOANS = 500;
+var APP_ID = 'reserva-trade-republic';
+var DATA_VERSION = 1;
+
+/* ---- Importes ---- */
+// Convierte texto escrito por una persona ("1.200,50", "1200.5", "1 200") en céntimos. Devuelve null si no es válido.
+function parseMoney(input) {
+  if (typeof input !== 'string') return null;
+  var s = input.replace(/[\s €]/g, '');
+  if (!s || /[^\d.,]/.test(s)) return null;
+  var lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
+  var intPart, frac = '';
+  if (lastDot > -1 && lastComma > -1) {
+    var decPos = Math.max(lastDot, lastComma), decChar = s.charAt(decPos), thou = decChar === '.' ? ',' : '.';
+    intPart = s.slice(0, decPos); frac = s.slice(decPos + 1);
+    if (intPart.indexOf(decChar) > -1) return null;
+    if (!(thou === '.' ? /^\d{1,3}(\.\d{3})+$/ : /^\d{1,3}(,\d{3})+$/).test(intPart)) return null;
+    intPart = intPart.split(thou).join('');
+  } else if (lastComma > -1) {
+    if (s.indexOf(',') !== lastComma) return null;
+    intPart = s.slice(0, lastComma); frac = s.slice(lastComma + 1);
+  } else if (lastDot > -1) {
+    var parts = s.split('.');
+    var asThousands = /^\d{1,3}(\.\d{3})+$/.test(s) && parts[0] !== '0' && parts[0] !== '00' && parts[0] !== '000';
+    if (asThousands) intPart = parts.join('');
+    else if (parts.length === 2) { intPart = parts[0]; frac = parts[1]; }
+    else return null;
+  } else {
+    intPart = s;
+  }
+  if (intPart === '' && frac === '') return null;
+  if (intPart === '') intPart = '0';
+  if (!/^\d+$/.test(intPart) || (frac !== '' && !/^\d{1,2}$/.test(frac))) return null;
+  if (intPart.replace(/^0+(?=\d)/, '').length > 9) return null;
+  var cents = Number(intPart) * 100 + Number((frac + '00').slice(0, 2));
+  return cents > MAX_CENTS ? null : cents;
+}
+
+// 123456 -> "1.234,56 €" (con short=true omite ",00")
+function fmt(cents, short) {
+  var neg = cents < 0; cents = Math.abs(cents);
+  var e = Math.floor(cents / 100), d = cents % 100;
+  var s = String(e).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  if (!(short && d === 0)) s += ',' + (d < 10 ? '0' : '') + d;
+  return (neg ? '-' : '') + s + ' €';
+}
+// Para rellenar un input: 120000 -> "1200,00"
+function centsToInput(cents) {
+  var e = Math.floor(cents / 100), d = cents % 100;
+  return e + ',' + (d < 10 ? '0' : '') + d;
+}
+
+/* ---- Cuotas ---- */
+// Reparte el importe: todas las cuotas iguales (redondeo hacia abajo) y la última absorbe la diferencia.
+function baseInstallment(l) { return Math.floor(l.amountCents / l.installments); }
+function lastInstallment(l) { return l.amountCents - baseInstallment(l) * (l.installments - 1); }
+function installmentAt(l, k) { return k === l.installments - 1 ? lastInstallment(l) : baseInstallment(l); }
+function paidAmountOf(l) { return l.paid >= l.installments ? l.amountCents : baseInstallment(l) * l.paid; }
+function pendingOf(l) { return l.amountCents - paidAmountOf(l); }
+function nextInstallment(l) { return l.paid < l.installments ? installmentAt(l, l.paid) : 0; }
+function isActive(l) { return l.paid < l.installments; }
+
+/* ---- Fechas (cadenas AAAA-MM-DD, siempre en hora local) ---- */
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function parseDate(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  var y = +s.slice(0, 4), m = +s.slice(5, 7), d = +s.slice(8, 10);
+  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1) return null;
+  if (d > new Date(y, m, 0).getDate()) return null;
+  return { y: y, m: m, d: d };
+}
+function addMonths(s, k) {
+  var p = parseDate(s), idx = p.y * 12 + (p.m - 1) + k;
+  var y = Math.floor(idx / 12), m = (idx % 12) + 1, dim = new Date(y, m, 0).getDate();
+  return y + '-' + pad2(m) + '-' + pad2(Math.min(p.d, dim));
+}
+function todayStr() { var t = new Date(); return t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()); }
+var MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+// Para mostrar fechas (sin límite de años: una fecha final puede superar 2100).
+function splitDate(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  return { y: +s.slice(0, 4), m: +s.slice(5, 7), d: +s.slice(8, 10) };
+}
+function fmtDate(s) { var p = splitDate(s); return p ? p.d + ' ' + MONTHS[p.m - 1] + ' ' + p.y : '—'; }
+function fmtMonth(s) { var p = splitDate(s); return p ? MONTHS[p.m - 1] + ' ' + p.y : '—'; }
+
+/* ---- Totales ---- */
+function computeTotals(st) {
+  var pending = 0, monthly = 0, active = 0, end = null;
+  st.loans.forEach(function (l) {
+    if (!isActive(l)) return;
+    active++; pending += pendingOf(l); monthly += nextInstallment(l);
+    var e = addMonths(l.startDate, l.installments - 1);
+    if (end === null || e > end) end = e;
+  });
+  return { reserve: st.reserveCents, pending: pending, available: st.reserveCents - pending, monthly: monthly, activeCount: active, endDate: end };
+}
+
+/* ---- Validaciones y operaciones ---- */
+function validateLoanFields(f) {
+  var concept = typeof f.concept === 'string' ? f.concept.trim() : '';
+  if (!concept) return 'Escribe un concepto.';
+  if (concept.length > 60) return 'El concepto es demasiado largo (máximo 60 caracteres).';
+  if (!Number.isInteger(f.amountCents) || f.amountCents <= 0) return 'Introduce un importe mayor que 0 (por ejemplo 1.200,00).';
+  if (f.amountCents > MAX_CENTS) return 'El importe es demasiado grande.';
+  if (!Number.isInteger(f.installments) || f.installments < 1 || f.installments > MAX_INSTALLMENTS) return 'El número de cuotas debe ser un entero entre 1 y ' + MAX_INSTALLMENTS + '.';
+  if (f.amountCents < f.installments) return 'El importe es demasiado pequeño para ese número de cuotas (mínimo 0,01 € por cuota).';
+  if (!parseDate(f.startDate)) return 'Elige una fecha válida para la primera cuota.';
+  return null;
+}
+function newId() {
+  try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+  return 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
+function findLoan(st, id) { for (var i = 0; i < st.loans.length; i++) if (st.loans[i].id === id) return st.loans[i]; return null; }
+
+function createLoan(st, f) {
+  var err = validateLoanFields(f); if (err) return { error: err };
+  if (st.loans.length >= MAX_LOANS) return { error: 'Has alcanzado el máximo de ' + MAX_LOANS + ' registros. Elimina alguno del historial.' };
+  var t = computeTotals(st);
+  if (f.amountCents > t.available) return { error: 'El importe (' + fmt(f.amountCents) + ') supera el dinero disponible (' + fmt(t.available) + ').' };
+  var loan = { id: newId(), concept: f.concept.trim(), amountCents: f.amountCents, installments: f.installments, startDate: f.startDate, paid: 0, paidDates: [] };
+  st.loans.push(loan);
+  return { loan: loan };
+}
+function updateLoan(st, id, f) {
+  var l = findLoan(st, id); if (!l) return { error: 'No se encuentra el autopréstamo.' };
+  if (l.paid > 0) { f = { concept: f.concept, amountCents: l.amountCents, installments: l.installments, startDate: f.startDate }; }
+  var err = validateLoanFields(f); if (err) return { error: err };
+  if (l.paid === 0) {
+    var t = computeTotals(st), availableWithout = t.available + pendingOf(l);
+    if (f.amountCents > availableWithout) return { error: 'El importe (' + fmt(f.amountCents) + ') supera el dinero disponible (' + fmt(availableWithout) + ').' };
+  }
+  l.concept = f.concept.trim(); l.startDate = f.startDate; l.amountCents = f.amountCents; l.installments = f.installments;
+  return { loan: l };
+}
+function payInstallment(st, id, expectedPaid, dateStr) {
+  var l = findLoan(st, id); if (!l) return { error: 'No se encuentra el autopréstamo.' };
+  if (l.paid >= l.installments) return { error: 'Este autopréstamo ya está liquidado.' };
+  if (expectedPaid !== undefined && l.paid !== expectedPaid) return { error: 'El autopréstamo ha cambiado. Revisa los datos e inténtalo de nuevo.' };
+  var amount = nextInstallment(l);
+  l.paid += 1; l.paidDates.push(dateStr);
+  return { loan: l, amount: amount, completed: l.paid >= l.installments };
+}
+function undoInstallment(st, id) {
+  var l = findLoan(st, id); if (!l) return { error: 'No se encuentra el autopréstamo.' };
+  if (l.paid <= 0) return { error: 'No hay cuotas registradas que deshacer.' };
+  var amount = installmentAt(l, l.paid - 1), t = computeTotals(st);
+  if (t.pending + amount > st.reserveCents) {
+    return { error: 'No se puede deshacer: el capital autoprestado superaría la reserva actual. Aumenta primero la reserva.' };
+  }
+  var date = l.paidDates.pop(); l.paid -= 1;
+  return { loan: l, amount: amount, date: date };
+}
+function deleteLoan(st, id) {
+  var i = -1; for (var k = 0; k < st.loans.length; k++) if (st.loans[k].id === id) i = k;
+  if (i < 0) return { error: 'No se encuentra el autopréstamo.' };
+  return { loan: st.loans.splice(i, 1)[0] };
+}
+function setReserve(st, cents) {
+  if (!Number.isInteger(cents) || cents < 0) return { error: 'Introduce un importe válido (por ejemplo 5.000,00).' };
+  if (cents > MAX_CENTS) return { error: 'El importe es demasiado grande.' };
+  var t = computeTotals(st);
+  if (cents < t.pending) return { error: 'La reserva no puede ser inferior al capital autoprestado (' + fmt(t.pending) + ').' };
+  st.reserveCents = cents; return { ok: true };
+}
+
+/* ---- Validación estricta de datos guardados / importados ---- */
+function validateData(obj) {
+  var fail = function (m) { return { ok: false, error: m }; };
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return fail('El archivo no tiene el formato esperado.');
+  if (obj.app !== undefined && obj.app !== APP_ID) return fail('El archivo no pertenece a esta aplicación.');
+  if (obj.version !== undefined && obj.version !== DATA_VERSION) return fail('Versión de copia no compatible.');
+  var d = obj.data !== undefined ? obj.data : obj;
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return fail('No se encuentran los datos de la reserva.');
+  if (!Number.isInteger(d.reserveCents) || d.reserveCents < 0 || d.reserveCents > MAX_CENTS) return fail('El importe de la reserva no es válido.');
+  if (!Array.isArray(d.loans)) return fail('No se encuentra la lista de autopréstamos.');
+  if (d.loans.length > MAX_LOANS) return fail('Hay demasiados autopréstamos.');
+  var ids = {}, loans = [];
+  for (var i = 0; i < d.loans.length; i++) {
+    var l = d.loans[i], n = 'Autopréstamo ' + (i + 1) + ': ';
+    if (!l || typeof l !== 'object') return fail(n + 'formato no válido.');
+    if (typeof l.id !== 'string' || !l.id || l.id.length > 80) return fail(n + 'identificador no válido.');
+    if (ids[l.id]) return fail(n + 'identificador repetido.');
+    ids[l.id] = true;
+    var f = { concept: l.concept, amountCents: l.amountCents, installments: l.installments, startDate: l.startDate };
+    var err = validateLoanFields(f); if (err) return fail(n + err);
+    if (!Number.isInteger(l.paid) || l.paid < 0 || l.paid > l.installments) return fail(n + 'cuotas pagadas no válidas.');
+    if (!Array.isArray(l.paidDates) || l.paidDates.length !== l.paid) return fail(n + 'fechas de pago incoherentes.');
+    for (var k = 0; k < l.paidDates.length; k++) if (!parseDate(l.paidDates[k])) return fail(n + 'fecha de pago no válida.');
+    loans.push({ id: l.id, concept: l.concept.trim(), amountCents: l.amountCents, installments: l.installments, startDate: l.startDate, paid: l.paid, paidDates: l.paidDates.slice() });
+  }
+  var st = { reserveCents: d.reserveCents, loans: loans };
+  var t = computeTotals(st);
+  if (t.pending > st.reserveCents) return fail('El capital autoprestado (' + fmt(t.pending) + ') supera la reserva (' + fmt(st.reserveCents) + ').');
+  return { ok: true, data: st };
+}
+// ==== CORE END ====
+
+/* =====================================================================
+   INTERFAZ
+   ===================================================================== */
+var KEY = 'rtr:data:v1', THEME_KEY = 'rtr:theme', BACKUP_KEY = 'rtr:lastBackup';
+var $ = function (s) { return document.querySelector(s); };
+var reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+var state = { reserveCents: 0, loans: [] };
+var storageOk = true;
+var seen = {};            // ids de tarjetas ya mostradas (para animar solo las nuevas)
+var prevWidth = {};       // anchura previa de cada barra de progreso
+var firstRender = true;
+var chart = null;
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+}
+function icons() { try { if (window.lucide) lucide.createIcons(); } catch (e) {} }
+
+/* ---- Almacenamiento ---- */
+function emptyState() { return { reserveCents: 0, loans: [] }; }
+function loadState() {
+  var raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { storageOk = false; return emptyState(); }
+  if (raw === null) return emptyState();
+  try {
+    var r = validateData(JSON.parse(raw));
+    if (r.ok) return r.data;
+  } catch (e) {}
+  try { localStorage.setItem(KEY + ':corrupto:' + Date.now(), raw); } catch (e) {}
+  setTimeout(function () { toast('Los datos guardados estaban dañados. Se ha conservado una copia aparte y se empieza de cero.', 'error', 7000); }, 300);
+  return emptyState();
+}
+function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ app: APP_ID, version: DATA_VERSION, reserveCents: state.reserveCents, loans: state.loans }));
+    storageOk = true; $('#storageBanner').hidden = true; return true;
+  } catch (e) {
+    storageOk = false; $('#storageBanner').hidden = false;
+    toast('No se pudo guardar en este navegador.', 'error'); return false;
+  }
+}
+// loadState espera {reserveCents, loans} en la raíz: validateData ya lo admite (sin "data").
+function commit() { persist(); render(); }
+
+/* ---- Avisos ---- */
+function toast(msg, type, ms) {
+  var el = document.createElement('div');
+  el.className = 'toast' + (type === 'error' ? ' error' : '');
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(function () { el.classList.add('out'); setTimeout(function () { el.remove(); }, 260); }, ms || 3200);
+}
+
+/* ---- Diálogos ---- */
+function closeOnBackdrop(dlg) {
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+}
+['#dlgConfirm', '#dlgLoan', '#dlgReserve', '#dlgData'].forEach(function (s) { closeOnBackdrop($(s)); });
+
+function confirmDialog(o) {
+  return new Promise(function (resolve) {
+    var dlg = $('#dlgConfirm'), ok = $('#cfOk'), cancel = $('#cfCancel'), result = false;
+    $('#cfTitle').textContent = o.title;
+    $('#cfMsg').textContent = o.message;
+    $('#cfDetail').textContent = o.detail || ''; $('#cfDetail').hidden = !o.detail;
+    $('#cfIcon').className = 'confirm-ico' + (o.danger ? ' danger' : '');
+    $('#cfIcon').innerHTML = '<i data-lucide="' + (o.danger ? 'triangle-alert' : 'check') + '"></i>';
+    ok.textContent = o.confirmText || 'Confirmar';
+    ok.className = 'btn ' + (o.danger ? 'btn-danger' : 'btn-green');
+    icons();
+    var onClose = function () { dlg.removeEventListener('close', onClose); resolve(result); };
+    dlg.addEventListener('close', onClose);
+    ok.onclick = function () { result = true; dlg.close(); };
+    cancel.onclick = function () { dlg.close(); };
+    dlg.showModal();
+    (o.danger ? cancel : ok).focus();
+  });
+}
+
+/* ---- Importes animados ---- */
+function setMoney(el, target, short) {
+  var from = typeof el._cents === 'number' ? el._cents : null;
+  el._cents = target;
+  cancelAnimationFrame(el._raf);
+  if (from === null || from === target || reduceMotion) { el.textContent = fmt(target, short); return; }
+  el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  var t0 = performance.now(), dur = 520;
+  (function step(now) {
+    var p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt(p < 1 ? Math.round(from + (target - from) * e) : target, short);
+    if (p < 1) el._raf = requestAnimationFrame(step);
+  })(t0);
+}
+
+/* ---- Gráfico ---- */
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function renderChart(t) {
+  var hasData = t.reserve > 0;
+  var pctAvail = !hasData ? null : Math.round(t.available / t.reserve * 100);
+  if (hasData) { if (t.pending > 0) pctAvail = Math.min(pctAvail, 99); if (t.available > 0) pctAvail = Math.max(pctAvail, 1); }
+  $('#donutPct').textContent = hasData ? pctAvail + ' %' : '—';
+  var label = hasData
+    ? 'Gráfico: ' + pctAvail + ' % disponible (' + fmt(t.available) + ') y ' + (100 - pctAvail) + ' % autoprestado (' + fmt(t.pending) + ')'
+    : 'Gráfico vacío: aún no has indicado tu reserva';
+  $('#donut').setAttribute('aria-label', label);
+  var data = hasData ? [t.available, t.pending] : [1, 0];
+  var colors = hasData ? [cssVar('--green'), cssVar('--amber')] : [cssVar('--ring-empty'), cssVar('--ring-empty')];
+  var both = hasData && t.available > 0 && t.pending > 0;
+
+  if (typeof Chart === 'undefined') {            // Sin librería (sin conexión): anillo CSS equivalente
+    $('#donut').hidden = true; var rf = $('#ringFallback'); rf.hidden = false;
+    var deg = hasData ? (t.available / t.reserve * 360) : 360;
+    rf.style.background = 'conic-gradient(' + colors[0] + ' 0deg ' + deg + 'deg, ' + colors[1] + ' ' + deg + 'deg 360deg)';
+    return;
+  }
+  if (!chart) {
+    chart = new Chart($('#donut'), {
+      type: 'doughnut',
+      data: { labels: ['Disponible', 'Autoprestado'], datasets: [{ data: data, backgroundColor: colors, borderWidth: 0, hoverOffset: 0 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '76%',
+        animation: { duration: reduceMotion ? 0 : 700, easing: 'easeOutQuart' },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: function (c) { return ' ' + c.label + ': ' + fmt(c.raw); } } }
+        }
+      }
+    });
+  }
+  var ds = chart.data.datasets[0];
+  ds.data = data; ds.backgroundColor = colors; ds.spacing = both ? 3 : 0; ds.borderRadius = both ? 8 : 0;
+  chart.options.plugins.tooltip.enabled = hasData;
+  chart.update();
+}
+
+/* ---- Render ---- */
+function progressInfo(l) {
+  var w = l.amountCents ? paidAmountOf(l) / l.amountCents * 100 : 0;
+  var pct = Math.round(w);
+  if (l.paid > 0 && pct === 0) pct = 1;
+  if (l.paid < l.installments && pct >= 100) pct = 99;
+  return { width: Math.max(0, Math.min(100, w)), pct: pct };
+}
+function loanCardHTML(l, idx) {
+  var n = l.installments, pend = pendingOf(l), next = nextInstallment(l), prog = progressInfo(l);
+  var nextDue = addMonths(l.startDate, l.paid), late = nextDue < todayStr();
+  var endDate = addMonths(l.startDate, n - 1), rem = n - l.paid;
+  var isNew = !seen[l.id];
+  var from = prevWidth[l.id] === undefined ? 0 : prevWidth[l.id];
+  return '<article class="card loan' + (isNew ? ' enter' : '') + '" data-id="' + esc(l.id) + '" data-w="' + prog.width.toFixed(2) + '"' + (isNew ? ' style="animation-delay:' + (firstRender ? Math.min(idx, 6) * 50 : 0) + 'ms"' : '') + '>' +
+    '<header class="loan-head"><div class="loan-title"><h3>' + esc(l.concept) + '</h3><p class="muted">' + fmt(l.amountCents) + ' iniciales</p></div>' +
+      '<div class="icon-row">' +
+        '<button class="icon-btn" data-act="edit" aria-label="Editar ' + esc(l.concept) + '" title="Editar"><i data-lucide="pencil"></i></button>' +
+        '<button class="icon-btn danger" data-act="delete" aria-label="Eliminar ' + esc(l.concept) + '" title="Eliminar"><i data-lucide="trash-2"></i></button>' +
+      '</div></header>' +
+    '<div><div class="progress-meta"><span><b>' + l.paid + ' / ' + n + '</b> cuotas</span><b>' + prog.pct + ' %</b></div>' +
+      '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + prog.pct + '" aria-label="Progreso de ' + esc(l.concept) + '"><i style="width:' + from.toFixed(2) + '%"></i></div></div>' +
+    '<div class="stats">' +
+      '<div class="stat"><div class="k">Pendiente</div><div class="v amber">' + fmt(pend) + '</div></div>' +
+      '<div class="stat"><div class="k">Cuota</div><div class="v">' + fmt(next) + '</div></div>' +
+      '<div class="stat"><div class="k">Devuelto</div><div class="v">' + fmt(paidAmountOf(l)) + '</div></div>' +
+      '<div class="stat"><div class="k">Restantes</div><div class="v">' + rem + (rem === 1 ? ' cuota' : ' cuotas') + '</div></div>' +
+    '</div>' +
+    '<div class="dates">' +
+      '<span' + (late ? ' class="late"' : '') + '><i data-lucide="calendar"></i>' + (late ? 'Cuota prevista el ' : 'Próxima cuota: ') + fmtDate(nextDue) + '</span>' +
+      '<span>Inicio ' + fmtDate(l.startDate) + '</span><span>Fin ' + fmtDate(endDate) + '</span>' +
+    '</div>' +
+    '<button class="btn btn-green btn-block" data-act="pay"><i data-lucide="check"></i><span>Registrar cuota</span></button>' +
+    (l.paid > 0 ? '<div class="loan-foot"><button class="link-btn" data-act="undo"><i data-lucide="rotate-ccw"></i>Deshacer última cuota</button></div>' : '') +
+  '</article>';
+}
+function histCardHTML(l) {
+  var done = l.paidDates[l.paidDates.length - 1];
+  return '<article class="card hist" data-id="' + esc(l.id) + '">' +
+    '<div class="hist-top"><h3>' + esc(l.concept) + '</h3><span class="badge"><i data-lucide="badge-check"></i>Completado</span></div>' +
+    '<div class="hist-meta"><span><b>' + fmt(l.amountCents) + '</b></span><span>' + l.installments + (l.installments === 1 ? ' cuota' : ' cuotas') + '</span></div>' +
+    '<div class="hist-meta"><span>Inicio ' + fmtDate(l.startDate) + '</span><span>Finalizado ' + fmtDate(done) + '</span></div>' +
+    '<div class="hist-foot"><button class="link-btn" data-act="undo"><i data-lucide="rotate-ccw"></i>Deshacer última cuota</button>' +
+    '<button class="icon-btn danger" data-act="delete" aria-label="Eliminar ' + esc(l.concept) + ' del historial" title="Eliminar"><i data-lucide="trash-2"></i></button></div>' +
+  '</article>';
+}
+function emptyHTML(kind) {
+  if (kind === 'setup') return '<div class="card empty"><div class="ico"><i data-lucide="wallet"></i></div><h3>Empieza indicando tu reserva</h3><p>Escribe cuánto dinero tienes reservado en Trade Republic. Después podrás anotar tus autopréstamos.</p><button class="btn btn-green" data-act="setup"><i data-lucide="pencil"></i><span>Indicar mi reserva</span></button></div>';
+  if (kind === 'paid') return '<div class="card empty enter"><div class="ico"><i data-lucide="badge-check"></i></div><h3>Todos tus autopréstamos están liquidados.</h3><p>Tu reserva está completamente disponible.</p></div>';
+  return '<div class="card empty"><div class="ico"><i data-lucide="piggy-bank"></i></div><h3>No tienes autopréstamos activos.</h3><p>Tu reserva está completamente disponible.</p></div>';
+}
+
+function render() {
+  var t = computeTotals(state);
+  setMoney($('#kpiReserve'), t.reserve, true);
+  $('#kpiReserve').classList.toggle('long', fmt(t.reserve, true).length > 10);
+  setMoney($('#kpiAvail'), t.available, true);
+  setMoney($('#kpiLent'), t.pending, true);
+  setMoney($('#kpiMonthly'), t.monthly, true);
+  $('#kpiMonthlySub').textContent = t.activeCount ? 'Suma de ' + t.activeCount + (t.activeCount === 1 ? ' préstamo activo' : ' préstamos activos') : 'Sin cuotas pendientes';
+  $('#kpiEnd').textContent = t.endDate ? fmtMonth(t.endDate) : '—';
+  $('#kpiEndSub').textContent = t.endDate ? 'Última cuota prevista: ' + fmtDate(t.endDate) : 'No hay autopréstamos activos';
+  $('#eq').textContent = fmt(t.reserve) + ' = ' + fmt(t.available) + ' disponible + ' + fmt(t.pending) + ' autoprestado';
+  renderChart(t);
+
+  var active = state.loans.filter(isActive), done = state.loans.filter(function (l) { return !isActive(l); });
+  var cmp = function (x, y) { return x < y ? -1 : x > y ? 1 : 0; };
+  active.sort(function (a, b) { return cmp(addMonths(a.startDate, a.paid), addMonths(b.startDate, b.paid)); });
+  done.sort(function (a, b) { return cmp(b.paidDates[b.paidDates.length - 1] || '', a.paidDates[a.paidDates.length - 1] || ''); });
+  $('#activeCount').textContent = active.length;
+  $('#activeList').innerHTML = active.map(loanCardHTML).join('');
+  $('#emptyState').innerHTML = active.length ? '' : emptyHTML(t.reserve === 0 && !state.loans.length ? 'setup' : (done.length ? 'paid' : 'none'));
+
+  var hist = $('#history');
+  hist.hidden = done.length === 0;
+  $('#histCount').textContent = done.length;
+  $('#histList').innerHTML = done.map(histCardHTML).join('');
+
+  icons();
+  // Anima las barras desde su valor anterior hasta el actual.
+  var cards = document.querySelectorAll('#activeList .loan');
+  requestAnimationFrame(function () { requestAnimationFrame(function () {
+    cards.forEach(function (c) { var bar = c.querySelector('.bar > i'); if (bar) bar.style.width = c.getAttribute('data-w') + '%'; });
+  }); });
+  prevWidth = {}; active.forEach(function (l) { seen[l.id] = true; prevWidth[l.id] = progressInfo(l).width; });
+  firstRender = false;
+  updateBackupDot();
+}
+
+/* ---- Acciones sobre autopréstamos ---- */
+async function onPay(id) {
+  var l = findLoan(state, id); if (!l || !isActive(l)) return;
+  var amount = nextInstallment(l), expected = l.paid, last = l.paid === l.installments - 1, name = l.concept;
+  var ok = await confirmDialog({
+    title: 'Registrar cuota', message: '¿Registrar cuota de ' + fmt(amount) + ' como pagada?',
+    detail: last ? 'Es la última cuota: «' + name + '» pasará al historial. Solo se anota aquí; la app no mueve dinero.'
+                 : 'Cuota ' + (expected + 1) + ' de ' + l.installments + ' de «' + name + '». Solo se anota aquí; la app no mueve dinero.',
+    confirmText: 'Registrar cuota'
+  });
+  if (!ok) return;
+  var r = payInstallment(state, id, expected, todayStr());
+  if (r.error) { toast(r.error, 'error'); render(); return; }
+  commit();
+  toast(r.completed ? '¡Autopréstamo liquidado! Pasa al historial.' : 'Cuota ' + r.loan.paid + '/' + r.loan.installments + ' registrada · +' + fmt(r.amount) + ' disponibles');
+}
+async function onUndo(id) {
+  var l = findLoan(state, id); if (!l || l.paid <= 0) return;
+  var amount = installmentAt(l, l.paid - 1);
+  var ok = await confirmDialog({
+    title: 'Deshacer cuota', message: '¿Deshacer la última cuota registrada (' + fmt(amount) + ')?',
+    detail: 'El capital pendiente de «' + l.concept + '» aumentará y el dinero disponible bajará ' + fmt(amount) + '.', confirmText: 'Deshacer cuota'
+  });
+  if (!ok) return;
+  var r = undoInstallment(state, id);
+  if (r.error) { toast(r.error, 'error', 5000); return; }
+  commit(); toast('Última cuota deshecha');
+}
+async function onDelete(id) {
+  var l = findLoan(state, id); if (!l) return;
+  var pend = pendingOf(l);
+  var ok = await confirmDialog({
+    title: 'Eliminar autopréstamo', message: '¿Eliminar «' + l.concept + '»?', danger: true, confirmText: 'Eliminar',
+    detail: pend > 0 ? 'Se borrará el registro. Los ' + fmt(pend) + ' pendientes dejarán de contar como autoprestados y volverán a estar disponibles. No se puede deshacer.'
+                     : 'Se borrará del historial. No se puede deshacer.'
+  });
+  if (!ok) return;
+  var r = deleteLoan(state, id);
+  if (r.error) { toast(r.error, 'error'); return; }
+  delete seen[id]; commit(); toast('Autopréstamo eliminado');
+}
+
+/* ---- Formulario de autopréstamo ---- */
+var editingId = null, attempted = false;
+function readLoanForm() {
+  var nTxt = $('#fN').value.trim();
+  return {
+    concept: $('#fConcept').value, amountCents: parseMoney($('#fAmount').value),
+    installments: /^\d{1,3}$/.test(nTxt) ? parseInt(nTxt, 10) : NaN, startDate: $('#fDate').value
+  };
+}
+function loanFormCheck(f) {
+  var editing = editingId ? findLoan(state, editingId) : null, locked = editing && editing.paid > 0;
+  if (locked) f = { concept: f.concept, amountCents: editing.amountCents, installments: editing.installments, startDate: f.startDate };
+  var err = validateLoanFields(f);
+  var t = computeTotals(state);
+  var base = editing ? (locked ? t.available : t.available + pendingOf(editing)) : t.available;
+  if (!err && !locked && f.amountCents > base) err = 'El importe (' + fmt(f.amountCents) + ') supera el dinero disponible (' + fmt(base) + ').';
+  return { err: err, f: f, availableBase: base, editing: editing, locked: locked };
+}
+function updateLoanPreview() {
+  var f = readLoanForm(), c = loanFormCheck(f), prev = $('#lnPreview'), box = $('#lnError');
+  var ready = !c.err;
+  // Aviso inmediato si el importe supera lo disponible; el resto de errores, tras intentar guardar.
+  var showErr = c.err && (attempted || (Number.isInteger(f.amountCents) && f.amountCents > c.availableBase && !c.locked));
+  box.hidden = !showErr; if (showErr) box.textContent = c.err;
+  if (!ready) { prev.hidden = true; return; }
+  var tmp = { amountCents: c.f.amountCents, installments: c.f.installments };
+  var base = Math.floor(tmp.amountCents / tmp.installments), last = tmp.amountCents - base * (tmp.installments - 1);
+  var rows = '<div class="big-line"><span>Cuota mensual</span><b>' + fmt(base) + '</b></div>';
+  if (last !== base) rows += '<div><span>Última cuota (ajuste de céntimos)</span><b>' + fmt(last) + '</b></div>';
+  rows += '<div><span>Última cuota el</span><b>' + fmtDate(addMonths(c.f.startDate, tmp.installments - 1)) + '</b></div>';
+  if (!c.locked) rows += '<div><span>Disponible tras guardar</span><b>' + fmt(c.availableBase - tmp.amountCents) + '</b></div>';
+  prev.innerHTML = rows; prev.hidden = false;
+}
+function openLoanForm(id) {
+  if (!id && state.reserveCents === 0) {            // Sin reserva no se puede prestar nada: guía al usuario.
+    toast('Primero indica el importe de tu reserva.');
+    $('#btnReserve').click(); return;
+  }
+  editingId = id || null; attempted = false;
+  var l = id ? findLoan(state, id) : null;
+  $('#lnTitle').textContent = l ? 'Editar autopréstamo' : 'Nuevo autopréstamo';
+  $('#lnSubmit').textContent = l ? 'Guardar cambios' : 'Crear autopréstamo';
+  $('#fConcept').value = l ? l.concept : '';
+  $('#fAmount').value = l ? centsToInput(l.amountCents) : '';
+  $('#fN').value = l ? String(l.installments) : '';
+  $('#fDate').value = l ? l.startDate : todayStr();
+  var locked = !!(l && l.paid > 0);
+  $('#fAmount').disabled = locked; $('#fN').disabled = locked; $('#lnLockHint').hidden = !locked;
+  $('#lnError').hidden = true; updateLoanPreview();
+  $('#dlgLoan').showModal();
+  if (!l) $('#fConcept').focus();
+}
+['#fConcept', '#fAmount', '#fN', '#fDate'].forEach(function (s) { $(s).addEventListener('input', updateLoanPreview); $(s).addEventListener('change', updateLoanPreview); });
+$('#loanForm').addEventListener('submit', function (e) {
+  e.preventDefault(); attempted = true;
+  var f = readLoanForm(), c = loanFormCheck(f);
+  if (c.err) { updateLoanPreview(); $('#lnError').hidden = false; $('#lnError').textContent = c.err; return; }
+  var wasNew = !editingId;
+  var r = wasNew ? createLoan(state, f) : updateLoan(state, editingId, f);
+  if (r.error) { $('#lnError').hidden = false; $('#lnError').textContent = r.error; return; }
+  $('#dlgLoan').close(); commit();
+  toast(wasNew ? 'Autopréstamo creado · ' + fmt(r.loan.amountCents) + ' autoprestados' : 'Cambios guardados');
+});
+$('#lnClose').onclick = $('#lnCancel').onclick = function () { $('#dlgLoan').close(); };
+
+/* ---- Reserva ---- */
+function updateReservePreview() {
+  var cents = parseMoney($('#rsAmount').value), t = computeTotals(state), box = $('#rsError');
+  var rows = '<div><span>Capital autoprestado (mínimo)</span><b>' + fmt(t.pending) + '</b></div>';
+  if (cents === null) { box.hidden = true; $('#rsPreview').innerHTML = rows; return null; }
+  rows += '<div class="big-line"><span>Disponible quedará en</span><b>' + fmt(cents - t.pending) + '</b></div>';
+  $('#rsPreview').innerHTML = rows;
+  var tmp = { reserveCents: state.reserveCents, loans: state.loans }, r = setReserve(tmp, cents);
+  box.hidden = !r.error; if (r.error) box.textContent = r.error;
+  return r.error ? null : cents;
+}
+$('#btnReserve').onclick = function () {
+  $('#rsAmount').value = state.reserveCents ? centsToInput(state.reserveCents) : '';
+  $('#rsError').hidden = true; updateReservePreview();
+  $('#dlgReserve').showModal(); $('#rsAmount').focus(); $('#rsAmount').select();
+};
+$('#rsAmount').addEventListener('input', updateReservePreview);
+$('#reserveForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var cents = parseMoney($('#rsAmount').value);
+  if (cents === null) { $('#rsError').hidden = false; $('#rsError').textContent = 'Introduce un importe válido (por ejemplo 5.000,00).'; return; }
+  var r = setReserve(state, cents);
+  if (r.error) { $('#rsError').hidden = false; $('#rsError').textContent = r.error; return; }
+  $('#dlgReserve').close(); commit(); toast('Reserva actualizada: ' + fmt(cents));
+});
+$('#rsClose').onclick = $('#rsCancel').onclick = function () { $('#dlgReserve').close(); };
+
+/* ---- Copia de seguridad ---- */
+function lastBackupTs() { try { return parseInt(localStorage.getItem(BACKUP_KEY), 10) || 0; } catch (e) { return 0; } }
+function updateBackupDot() {
+  var ts = lastBackupTs(), hasData = state.reserveCents > 0 || state.loans.length > 0;
+  $('#backupDot').hidden = !(hasData && Date.now() - ts > 30 * 864e5);
+  $('#lastBackup').textContent = ts ? 'Última copia exportada: ' + fmtDate(dateOf(new Date(ts))) + '.' : 'Aún no has exportado ninguna copia.';
+}
+function dateOf(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+$('#btnData').onclick = function () { $('#dtError').hidden = true; $('#dtOk').hidden = true; updateBackupDot(); $('#dlgData').showModal(); };
+$('#dtClose').onclick = function () { $('#dlgData').close(); };
+$('#btnExport').onclick = function () {
+  var payload = { app: APP_ID, version: DATA_VERSION, exportedAt: new Date().toISOString(), data: { reserveCents: state.reserveCents, loans: state.loans } };
+  var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = 'reserva-trade-republic-backup-' + todayStr() + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) {}
+  updateBackupDot(); $('#dtError').hidden = true; $('#dtOk').hidden = false; $('#dtOk').textContent = 'Copia descargada: ' + a.download;
+};
+$('#fileImport').addEventListener('change', function (e) {
+  var input = e.target, file = input.files && input.files[0];
+  var fail = function (m) { $('#dtOk').hidden = true; $('#dtError').hidden = false; $('#dtError').textContent = 'No se ha importado nada. ' + m; input.value = ''; };
+  if (!file) return;
+  $('#dtError').hidden = true; $('#dtOk').hidden = true;
+  if (file.size > 2 * 1024 * 1024) return fail('El archivo es demasiado grande.');
+  var reader = new FileReader();
+  reader.onerror = function () { fail('No se pudo leer el archivo.'); };
+  reader.onload = async function () {
+    var parsed;
+    try { parsed = JSON.parse(String(reader.result)); } catch (err) { return fail('El archivo no es un JSON válido.'); }
+    var r = validateData(parsed);
+    if (!r.ok) return fail(r.error);
+    var t = computeTotals(r.data);
+    $('#dlgData').close();
+    var ok = await confirmDialog({
+      title: 'Importar copia', message: '¿Reemplazar tus datos actuales por los del archivo?', danger: true, confirmText: 'Importar y reemplazar',
+      detail: 'El archivo contiene una reserva de ' + fmt(t.reserve) + ' y ' + r.data.loans.length + (r.data.loans.length === 1 ? ' autopréstamo' : ' autopréstamos') + '. Los datos actuales se perderán.'
+    });
+    input.value = '';
+    if (!ok) return;
+    state = r.data; seen = {}; prevWidth = {}; commit(); toast('Datos importados correctamente');
+  };
+  reader.readAsText(file);
+});
+
+/* ---- Tema ---- */
+function applyTheme(t, save) {
+  document.documentElement.setAttribute('data-theme', t);
+  var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t === 'dark' ? '#0a0b0e' : '#f3f4f7');
+  $('#btnTheme').innerHTML = '<i data-lucide="' + (t === 'dark' ? 'sun' : 'moon') + '"></i>';
+  $('#btnTheme').setAttribute('aria-label', t === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+  $('#btnTheme').title = t === 'dark' ? 'Modo claro' : 'Modo oscuro';
+  if (save) { try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
+  icons(); if (state) renderChart(computeTotals(state));
+}
+$('#btnTheme').onclick = function () { applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true); };
+if (window.matchMedia) {
+  var mq = matchMedia('(prefers-color-scheme: dark)');
+  var onMq = function (e) { var saved = null; try { saved = localStorage.getItem(THEME_KEY); } catch (x) {} if (!saved) applyTheme(e.matches ? 'dark' : 'light', false); };
+  if (mq.addEventListener) mq.addEventListener('change', onMq);
+}
+
+/* ---- Eventos globales ---- */
+$('#btnNew').onclick = function () { openLoanForm(null); };
+function onListClick(e) {
+  var b = e.target.closest('[data-act]'); if (!b) return;
+  var card = b.closest('[data-id]'), id = card && card.getAttribute('data-id'), act = b.getAttribute('data-act');
+  if (act === 'pay') onPay(id); else if (act === 'edit') openLoanForm(id);
+  else if (act === 'delete') onDelete(id); else if (act === 'undo') onUndo(id);
+  else if (act === 'setup') $('#btnReserve').click();
+}
+$('#activeList').addEventListener('click', onListClick);
+$('#histList').addEventListener('click', onListClick);
+$('#emptyState').addEventListener('click', onListClick);
+
+// Si la app está abierta en dos pestañas, mantiene ambas sincronizadas.
+window.addEventListener('storage', function (e) {
+  if (e.key === KEY) { state = loadState(); seen = {}; render(); }
+});
+
+/* ---- Inicio ---- */
+(function init() {
+  try { localStorage.setItem('rtr:probe', '1'); localStorage.removeItem('rtr:probe'); } catch (e) { storageOk = false; }
+  $('#storageBanner').hidden = storageOk;
+  state = loadState();
+  applyTheme(document.documentElement.getAttribute('data-theme'), false);
+  render();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+})();
+</script>
+</body>
+</html>
