@@ -2,7 +2,7 @@
 
 Gestor personal, visual y sencillo para controlar **una reserva de dinero en Trade Republic** y los **autopréstamos** que te haces desde ella y devuelves poco a poco en cuotas.
 
-Es una única página (`index.html`) que funciona en el móvil y en el ordenador, sin servidor, sin cuentas y sin dependencias que instalar.
+Es una pequeña aplicación web instalable (PWA) que funciona en el móvil y en el ordenador, **sin conexión**, sin servidor, sin cuentas y sin dependencias que instalar.
 
 > **Esta aplicación no se conecta a ningún banco ni mueve dinero.** No usa la API de Trade Republic, no hace transferencias y no accede a ninguna cuenta. Solo lleva tu contabilidad personal: tú haces las devoluciones de verdad fuera de la app y después las anotas aquí.
 
@@ -44,38 +44,63 @@ Siempre se cumple: **reserva total = disponible + capital autoprestado**. La pan
 
 ## Copia de seguridad y restauración
 
-Tus datos se guardan automáticamente en este navegador (`localStorage`) y permanecen aunque lo cierres.
+Tus datos se guardan automáticamente en el dispositivo (`localStorage`) y permanecen aunque cierres la app o apagues el móvil.
 
-Pero **solo existen en ese navegador y dispositivo**. Si borras los datos del navegador, cambias de móvil o (en iPhone) pasas muchos días sin abrir la web, el navegador puede eliminarlos. Por eso conviene exportar una copia de vez en cuando:
+Pero **solo existen en ese dispositivo**. Si borras los datos de la app o del navegador, la desinstalas, o una "limpieza" del sistema los elimina, se pierden. Por eso conviene exportar una copia de vez en cuando:
 
 - **Exportar datos** (botón de la base de datos, arriba a la derecha) descarga `reserva-trade-republic-backup-AAAA-MM-DD.json`. Un punto ámbar en ese botón te avisa si hace más de 30 días de la última copia.
 - **Importar datos** lee un archivo exportado antes. Se **valida por completo** antes de tocar nada: si el archivo no es válido o es incoherente (por ejemplo, deuda mayor que la reserva), no se cambia ningún dato. Si es válido, te pide confirmación antes de reemplazar los datos actuales.
 
-Para pasar tus datos a otro móvil: exporta en el antiguo, envíate el archivo e impórtalo en el nuevo.
+Para pasar tus datos a otro móvil: exporta en el antiguo, envíate el archivo, instala la app en el nuevo e impórtalo. Exportar e importar funcionan sin conexión.
 
 Los importes del JSON están en céntimos (`reserveCents`, `amountCents`).
 
-## Publicar en GitHub Pages
+## Instalar en Android (PWA, sin conexión)
 
-La app es un único archivo estático, así que se publica tal cual:
+La app es una **PWA**: se instala como una aplicación independiente, con su icono, y después **no necesita Internet, ni GitHub, ni ninguna dirección web**.
 
-1. En el repositorio, ve a **Settings → Pages**.
-2. En *Build and deployment*, elige **Deploy from a branch**, rama **`main`** y carpeta **`/ (root)`**, y guarda.
-3. En uno o dos minutos estará disponible en `https://<tu-usuario>.github.io/reserva-trade-republic/`.
+**Una sola vez** hace falta abrir la app desde una dirección `https://` para que el navegador pueda guardarla en el teléfono (los navegadores no permiten instalar una app desde un archivo local). Con GitHub Pages es lo más sencillo:
 
-Añádela a la pantalla de inicio de tu móvil desde el menú del navegador para abrirla como una app.
+1. En este repositorio, **Settings → Pages → Deploy from a branch → `main` / `(root)`** y guarda.
+2. Con conexión, abre en **Chrome** del móvil `https://<tu-usuario>.github.io/reserva-trade-republic/` y espera unos segundos a que cargue entera.
+3. Menú **⋮ → Instalar aplicación** (o *Añadir a la pantalla de inicio → Instalar*).
+4. Abre la app desde su **icono**. Ya es independiente del navegador.
+5. Comprueba que funciona sin conexión: activa el **modo avión**, cierra la app del todo y vuelve a abrirla desde el icono.
 
-> Los datos se guardan por dirección web. Si cambias la URL (o abres el archivo en local), verás los datos vacíos: usa la copia de seguridad para trasladarlos.
+Después de instalarla:
+
+- La app y sus archivos (incluido el gráfico) quedan guardados en el teléfono: funciona sin conexión.
+- No depende del repositorio: si GitHub se cae, no tienes Internet o borras el repositorio, la app instalada sigue funcionando con tus datos.
+- Si con conexión hay una versión nueva publicada, se descarga en segundo plano y se estrena la siguiente vez que abras la app.
+- No hace falta mantener GitHub Pages activo para usarla, pero **no desinstales la app ni borres sus datos** sin exportar antes una copia.
+
+**Consejos para Xiaomi (HyperOS/MIUI):**
+
+- Si las herramientas de "limpieza" del sistema te ofrecen borrar datos de Chrome o de la app, **no lo aceptes**.
+- En *Ajustes → Aplicaciones* (Chrome o la app instalada), permite el almacenamiento y evita restricciones agresivas de batería/datos en segundo plano.
+- Exporta una copia de vez en cuando y guárdala fuera del teléfono.
+
+Si prefieres no usar Pages, cualquier alojamiento `https://` privado de tu elección sirve igual para el paso de instalación inicial; la app son archivos estáticos.
+
+### Para desarrolladores: abrirla en local
+
+Puedes abrir `index.html` directamente en el navegador del ordenador (funciona sin conexión, pero sin instalación PWA, porque no hay `service worker` en `file://`). Para probar la instalación en local: `python3 -m http.server` en la carpeta del proyecto y abre `http://localhost:8000` (`localhost` sí se considera seguro).
 
 ## Privacidad
 
 - Sin analíticas, sin seguimiento, sin cuentas, sin publicidad y sin envío de datos.
-- La página declara una política de seguridad (`Content-Security-Policy`) con `connect-src 'none'`: el navegador **impide** que la app envíe datos a ningún servidor.
-- Lo único que se descarga de Internet son dos librerías de interfaz desde jsDelivr, con versión fija y verificación de integridad (SRI): **Chart.js 4.4.7** (gráfico) y **Lucide 0.469.0** (iconos). Si no hay conexión, la app sigue funcionando: el gráfico se dibuja con CSS y solo faltan los iconos.
-- El estilo es CSS propio dentro de `index.html`; no depende de ninguna CDN.
+- **No se carga nada de Internet en ningún momento**: el gráfico (Chart.js 4.4.7, licencia MIT, en `vendor/`) y los iconos (trazos de Lucide, licencia ISC, incrustados en `index.html`) van dentro del proyecto. El diseño es CSS propio.
+- La página declara una política de seguridad (`Content-Security-Policy`) con `connect-src 'none'` y sin ningún origen externo: el navegador **impide** que la app envíe datos a ningún servidor o cargue recursos de fuera.
+- El `service worker` (`sw.js`) solo guarda en el dispositivo los archivos de la propia app; no toca tus datos.
 
-## Tecnología
+## Tecnología y estructura
 
-HTML5, JavaScript sin frameworks, CSS propio, Chart.js y Lucide por CDN, y `localStorage`. Sin Node, sin build, sin backend.
+HTML5, JavaScript sin frameworks, CSS propio y `localStorage`. Sin Node, sin build, sin backend.
 
-La lógica de cálculo y validación está agrupada y sin dependencias del DOM en el bloque `CORE` de `index.html`.
+```
+index.html              la aplicación (interfaz + lógica; el bloque CORE es la lógica pura de cálculo y validación)
+manifest.webmanifest    datos de instalación (nombre, icono, modo independiente)
+sw.js                   service worker: guarda la app para uso sin conexión (sube VERSION al cambiar archivos)
+vendor/chart.umd.js     Chart.js 4.4.7 (MIT)
+icons/                  iconos de la app
+```
