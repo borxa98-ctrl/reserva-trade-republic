@@ -3,7 +3,7 @@
  * No toca los datos del usuario (viven en localStorage) y solo atiende archivos de su propio origen. */
 'use strict';
 
-var VERSION = 'rtr-v2';   // súbelo cuando cambies archivos de la app
+var VERSION = 'rtr-v3';   // súbelo cuando cambies archivos de la app
 var ASSETS = [
   './',
   'index.html',

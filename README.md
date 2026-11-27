@@ -82,6 +82,10 @@ Después de instalarla:
 
 Si prefieres no usar Pages, cualquier alojamiento `https://` privado de tu elección sirve igual para el paso de instalación inicial; la app son archivos estáticos.
 
+### Archivo único (sin instalar)
+
+`python3 tools/build-single-file.py` genera `dist/Reserva-Autoprestamos-offline.html`: toda la app, con el gráfico incrustado, en un solo archivo que no pide nada a Internet. Sirve para abrirla directamente en cualquier navegador, pero **sin instalación**: en el móvil, el navegador puede no conservar los datos de un archivo local de forma fiable. Para el día a día, la PWA instalada es la opción recomendada; con el archivo único, exporta copias con frecuencia.
+
 ### Para desarrolladores: abrirla en local
 
 Puedes abrir `index.html` directamente en el navegador del ordenador (funciona sin conexión, pero sin instalación PWA, porque no hay `service worker` en `file://`). Para probar la instalación en local: `python3 -m http.server` en la carpeta del proyecto y abre `http://localhost:8000` (`localhost` sí se considera seguro).
@@ -103,4 +107,5 @@ manifest.webmanifest    datos de instalación (nombre, icono, modo independiente
 sw.js                   service worker: guarda la app para uso sin conexión (sube VERSION al cambiar archivos)
 vendor/chart.umd.js     Chart.js 4.4.7 (MIT)
 icons/                  iconos de la app
+tools/                  build-single-file.py: genera la versión de un solo archivo
 ```

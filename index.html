@@ -2,7 +2,7 @@
 <html lang="es" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Reserva · Autopréstamos</title>
 <meta name="description" content="Gestor personal de una reserva y de los autopréstamos que se devuelven en cuotas. Sin conexión bancaria; los datos se quedan en tu dispositivo.">
 <meta name="theme-color" content="#f3f4f7">
@@ -33,9 +33,9 @@
   :root {
     --bg: #f3f4f7; --surface: #ffffff; --surface-2: #f4f5f8; --border: #e3e6ec;
     --text: #0f1115; --muted: #667085; --overlay: rgba(15, 17, 21, .45);
-    --green: #0f8f52; --green-soft: rgba(15, 143, 82, .12); --on-green: #ffffff;
-    --amber: #c46f00; --amber-soft: rgba(217, 130, 0, .15);
-    --red: #d42a37; --red-soft: rgba(212, 42, 55, .1);
+    --green: #08703d; --green-soft: rgba(8, 112, 61, .12); --on-green: #ffffff;
+    --amber: #c46f00; --amber-text: #8f4f00; --amber-soft: rgba(217, 130, 0, .15);
+    --red: #c21f2c; --red-soft: rgba(194, 31, 44, .1); --on-red: #ffffff;
     --ring-empty: #e3e6ec;
     --shadow: 0 1px 2px rgba(15, 17, 21, .04), 0 10px 30px rgba(15, 17, 21, .06);
     --radius: 22px;
@@ -45,8 +45,8 @@
     --bg: #0a0b0e; --surface: #14161b; --surface-2: #1c1f26; --border: #262a33;
     --text: #f2f4f8; --muted: #959cac; --overlay: rgba(0, 0, 0, .65);
     --green: #36d38b; --green-soft: rgba(54, 211, 139, .13); --on-green: #04170d;
-    --amber: #ffb23e; --amber-soft: rgba(255, 178, 62, .14);
-    --red: #ff6b76; --red-soft: rgba(255, 107, 118, .13);
+    --amber: #ffb23e; --amber-text: #ffb23e; --amber-soft: rgba(255, 178, 62, .14);
+    --red: #ff6b76; --red-soft: rgba(255, 107, 118, .13); --on-red: #1a0204;
     --ring-empty: #262a33;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 10px 30px rgba(0, 0, 0, .35);
     color-scheme: dark;
@@ -105,9 +105,9 @@
   .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
   .btn-primary { background: var(--text); color: var(--bg); }
   .btn-green { background: var(--green); color: var(--on-green); }
-  .btn-danger { background: var(--red); color: #fff; }
+  .btn-danger { background: var(--red); color: var(--on-red); }
   .btn-ghost { background: var(--surface-2); color: var(--text); border-color: var(--border); }
-  .btn-sm { min-height: 40px; padding: 0 14px; border-radius: 12px; font-size: .9rem; }
+  .btn-sm { min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: .9rem; }
   .btn-block { width: 100%; }
   .btn:hover:not(:disabled) { filter: brightness(1.06); }
 
@@ -142,7 +142,7 @@
   .legend .val { font-size: clamp(1.15rem, 5vw, 1.55rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; overflow-wrap: anywhere; }
   .legend-row > div { min-width: 0; }
   .top-grid { display: grid; gap: 12px; margin-top: 8px; }
-  .val.green { color: var(--green); } .val.amber { color: var(--amber); }
+  .val.green { color: var(--green); } .val.amber { color: var(--amber-text); }
   .eq { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border); font-size: .85rem; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 
   .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -163,17 +163,17 @@
   .loan-title h3 { font-size: 1.12rem; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
   .loan-title p { font-size: .9rem; margin-top: 2px; }
   .icon-row { display: flex; gap: 6px; flex: none; }
-  .icon-row .icon-btn { width: 40px; height: 40px; border-radius: 12px; }
+  .icon-row .icon-btn { width: 44px; height: 44px; border-radius: 13px; }
   .progress-meta { display: flex; justify-content: space-between; font-size: .92rem; margin-bottom: 8px; }
   .bar { height: 10px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
   .bar > i { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .8s cubic-bezier(.2, .8, .2, 1); }
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
   .stat .k { font-size: .76rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
   .stat .v { font-size: 1.12rem; font-weight: 700; letter-spacing: -.01em; margin-top: 1px; overflow-wrap: anywhere; }
-  .stat .v.amber { color: var(--amber); }
+  .stat .v.amber { color: var(--amber-text); }
   .dates { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .84rem; color: var(--muted); }
   .dates span { display: inline-flex; align-items: center; gap: 6px; }
-  .dates .late { color: var(--amber); font-weight: 600; }
+  .dates .late { color: var(--amber-text); font-weight: 600; }
   .loan-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: -8px; }
   .link-btn { background: none; border: 0; padding: 0 4px 0 0; min-height: 44px; color: var(--muted); font-size: .88rem; display: inline-flex; gap: 6px; align-items: center; text-decoration: underline; text-underline-offset: 3px; }
   .link-btn:hover { color: var(--text); }
@@ -259,7 +259,7 @@
   /* ---------- Avisos ---------- */
   .toasts { position: fixed; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 100; display: grid; justify-items: center; gap: 8px; pointer-events: none; padding: 0 16px; }
   .toast { background: var(--text); color: var(--bg); padding: 12px 16px; border-radius: 16px; font-weight: 600; font-size: .95rem; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); display: flex; gap: 10px; align-items: center; max-width: 440px; animation: toast-in .3s cubic-bezier(.2, .8, .2, 1) both; }
-  .toast.error { background: var(--red); color: #fff; }
+  .toast.error { background: var(--red); color: var(--on-red); }
   .toast.out { animation: toast-out .25s ease both; }
   @keyframes toast-in { from { transform: translateY(16px) scale(.97); opacity: 0; } }
   @keyframes toast-out { to { transform: translateY(8px); opacity: 0; } }
@@ -416,7 +416,7 @@
     <p class="hint">Tus datos viven solo en este navegador. Descarga una copia de vez en cuando por si borras los datos del navegador o cambias de móvil.</p>
     <div class="data-actions">
       <button class="btn btn-primary btn-block" id="btnExport" type="button"><i data-lucide="download"></i><span>Exportar datos</span></button>
-      <label class="btn btn-ghost btn-block file-label"><i data-lucide="upload"></i><span>Importar datos</span><input type="file" id="fileImport" accept=".json,application/json" aria-label="Importar datos desde un archivo JSON"></label>
+      <label class="btn btn-ghost btn-block file-label"><i data-lucide="upload"></i><span>Importar datos</span><input type="file" id="fileImport" aria-label="Importar datos desde un archivo JSON"></label>
     </div>
     <div class="form-error" id="dtError" role="alert" hidden></div>
     <div class="form-ok" id="dtOk" role="status" hidden></div>
@@ -680,7 +680,7 @@ function loadState() {
     var r = validateData(JSON.parse(raw));
     if (r.ok) return r.data;
   } catch (e) {}
-  try { localStorage.setItem(KEY + ':corrupto:' + Date.now(), raw); } catch (e) {}
+  try { localStorage.setItem(KEY + ':corrupto', raw); } catch (e) {}
   setTimeout(function () { toast('Los datos guardados estaban dañados. Se ha conservado una copia aparte y se empieza de cero.', 'error', 7000); }, 300);
   return emptyState();
 }
@@ -709,7 +709,8 @@ function toast(msg, type, ms) {
 function closeOnBackdrop(dlg) {
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
 }
-['#dlgConfirm', '#dlgLoan', '#dlgReserve', '#dlgData'].forEach(function (s) { closeOnBackdrop($(s)); });
+// Solo los avisos sencillos se cierran al tocar fuera; los formularios no, para no perder lo escrito.
+['#dlgConfirm', '#dlgData'].forEach(function (s) { closeOnBackdrop($(s)); });
 
 function confirmDialog(o) {
   return new Promise(function (resolve) {
