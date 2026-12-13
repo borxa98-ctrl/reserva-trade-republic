@@ -2,7 +2,7 @@
 
 Gestor personal, visual y sencillo para controlar **una reserva de dinero en Trade Republic** y los **autopréstamos** que te haces desde ella y devuelves poco a poco en cuotas.
 
-Es una pequeña aplicación web instalable (PWA) que funciona en el móvil y en el ordenador, **sin conexión**, sin servidor, sin cuentas y sin dependencias que instalar.
+Es una pequeña aplicación web instalable (PWA) que funciona en el móvil y en el ordenador, **sin conexión**, sin servidor, sin cuentas y sin dependencias que instalar. Incluye, de forma **opcional**, una sección de **Perfil y Objetivos** y un **Asesor financiero IA** en formato chat (Google Gemini, con tu propia clave).
 
 > **Esta aplicación no se conecta a ningún banco ni mueve dinero.** No usa la API de Trade Republic, no hace transferencias y no accede a ninguna cuenta. Solo lleva tu contabilidad personal: tú haces las devoluciones de verdad fuera de la app y después las anotas aquí.
 
@@ -34,6 +34,30 @@ Siempre se cumple: **reserva total = disponible + capital autoprestado**. La pan
 - **Cambiar la reserva**: no permite fijar una reserva inferior al capital autoprestado.
 - **Tema claro/oscuro**: botón de la luna/sol arriba a la derecha; se recuerda tu elección (y por defecto sigue la del sistema).
 
+## Perfil y Objetivos
+
+Pestaña **Perfil**: ingresos mensuales, gastos fijos, capacidad de ahorro, colchón mínimo que quieres mantener en Trade Republic, objetivos a corto y medio plazo y notas. Se guarda solo en el dispositivo (autoguardado) y es opcional.
+
+- Si un autopréstamo te dejaría por debajo de tu colchón mínimo, el formulario muestra un **aviso** (no bloquea nada).
+- El perfil entra en la copia de seguridad, y la reserva y los préstamos siguen funcionando igual si lo dejas vacío.
+
+## Asesor financiero IA (opcional)
+
+Pestaña **Asesor**: un chat con un asesor cercano y prudente que conoce tu situación (reserva total, disponible, préstamos activos con sus cuotas pendientes y tu perfil) y te da sugerencias concretas. **Es orientación general, no asesoramiento financiero profesional**; la app no mueve dinero y las decisiones son tuyas.
+
+1. Consigue una clave gratuita en [Google AI Studio](https://aistudio.google.com/apikey).
+2. En el chat, pulsa el botón de ajustes (deslizadores) y pégala. Puedes comprobar la conexión: esa prueba **no envía datos personales**.
+3. Acepta el aviso de privacidad la primera vez que envíes un mensaje.
+
+Cosas que debes saber:
+
+- **La clave solo se guarda en el `localStorage` de tu navegador.** No está en el código, no va en la URL, no entra en las copias de seguridad ni se envía a ningún sitio salvo a Google en la cabecera de cada petición. «Quitar clave» la borra.
+- **Cuando escribes al asesor, tu mensaje y el contexto (cifras de reserva, préstamos y perfil) se envían a Google.** Con la capa gratuita de la API de Gemini, Google puede usar el contenido enviado para mejorar sus productos y personas pueden revisarlo. Si no quieres eso, no uses el asesor: el resto de la app no envía nada. El botón «Ver contexto» muestra exactamente qué se envía.
+- Sin pulsar «enviar», la app no hace ninguna petición a Google (ni al abrirla ni al cambiar de pestaña).
+- El modelo por defecto es `gemini-2.5-flash` y se puede cambiar en los ajustes. Google limita ese modelo en claves nuevas; si te da error 404, escribe otro modelo vigente de la [lista de Google](https://ai.google.dev/gemini-api/docs/models).
+- El historial del chat se guarda en el dispositivo y se borra con el botón de la papelera. No se exporta.
+- Las respuestas se muestran como texto: no se ejecuta ningún HTML ni script que venga en ellas.
+
 ## Cálculos
 
 - Todo el dinero se calcula en **céntimos enteros**, así que no hay errores de decimales de JavaScript.
@@ -53,7 +77,7 @@ Pero **solo existen en ese dispositivo**. Si borras los datos de la app o del na
 
 Para pasar tus datos a otro móvil: exporta en el antiguo, envíate el archivo, instala la app en el nuevo e impórtalo. Exportar e importar funcionan sin conexión.
 
-Los importes del JSON están en céntimos (`reserveCents`, `amountCents`).
+Los importes del JSON están en céntimos (`reserveCents`, `amountCents`). La copia incluye también tu **perfil** (si lo has rellenado); **no incluye la clave de la IA ni el historial del chat**. Importar una copia antigua sin perfil no borra el perfil actual.
 
 ## Instalar en Android (PWA, sin conexión)
 
@@ -92,14 +116,17 @@ Puedes abrir `index.html` directamente en el navegador del ordenador (funciona s
 
 ## Privacidad
 
-- Sin analíticas, sin seguimiento, sin cuentas, sin publicidad y sin envío de datos.
-- **No se carga nada de Internet en ningún momento**: el gráfico (Chart.js 4.4.7, licencia MIT, en `vendor/`) y los iconos (trazos de Lucide, licencia ISC, incrustados en `index.html`) van dentro del proyecto. El diseño es CSS propio.
-- La página declara una política de seguridad (`Content-Security-Policy`) con `connect-src 'none'` y sin ningún origen externo: el navegador **impide** que la app envíe datos a ningún servidor o cargue recursos de fuera.
+- Sin analíticas, sin seguimiento, sin cuentas y sin publicidad.
+- **Sin el asesor IA, la app no envía ningún dato a ningún sitio.** Con él, solo se envía a Google lo que se explica en la sección del asesor, y solo cuando tú pulsas enviar.
+- **No se carga ningún recurso de Internet**: el gráfico (Chart.js 4.4.7, licencia MIT, en `vendor/`) y los iconos (trazos de Lucide, licencia ISC, incrustados en `index.html`) van dentro del proyecto. El diseño es CSS propio.
+- La página declara una política de seguridad (`Content-Security-Policy`) con `connect-src https://generativelanguage.googleapis.com` (la única excepción, para el asesor) y sin ningún otro origen externo: el navegador **impide** que la app envíe datos a cualquier otro servidor o cargue recursos de fuera.
 - El `service worker` (`sw.js`) solo guarda en el dispositivo los archivos de la propia app; no toca tus datos.
 
 ## Tecnología y estructura
 
 HTML5, JavaScript sin frameworks, CSS propio y `localStorage`. Sin Node, sin build, sin backend.
+
+Claves de `localStorage`: `rtr:data:v1` (reserva y préstamos), `rtr:theme`, `rtr:lastBackup`, `rtr:profile:v1`, `rtr:chat:v1`, `rtr:ai:key`, `rtr:ai:model`, `rtr:ai:consent`. Las claves anteriores no han cambiado, así que al actualizar conservas tus datos.
 
 ```
 index.html              la aplicación (interfaz + lógica; el bloque CORE es la lógica pura de cálculo y validación)
